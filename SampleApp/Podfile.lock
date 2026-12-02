@@ -1,0 +1,16 @@
+PODS:
+  - InMobiCMP (2.4.1)
+
+DEPENDENCIES:
+  - InMobiCMP (= 2.4.1)
+
+SPEC REPOS:
+  trunk:
+    - InMobiCMP
+
+SPEC CHECKSUMS:
+  InMobiCMP: ebf4e6101ed4c80631a0e5fb6022cccd8e63dd1d
+
+PODFILE CHECKSUM: da683f1088002ff86dae75e1222a5dce19af4c9e
+
+COCOAPODS: 1.16.2

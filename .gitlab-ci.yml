@@ -1,0 +1,43 @@
+# Toolchain image is built from ci/Dockerfile — see ci/README.md.
+# Requires project CI/CD variables: CI_CONTAINER_IMAGE_COMPONENT.
+
+include:
+  - component: $CI_CONTAINER_IMAGE_COMPONENT
+
+stages:
+  - build
+  - lint
+  - test
+
+variables:
+  CI_IMAGE: $CI_REGISTRY_IMAGE/ci:$CI_PIPELINE_ID
+
+default:
+  tags:
+    - onprem
+
+build-ci-image:
+  extends: .build_and_push_image
+  stage: build
+  variables:
+    IMAGE_NAME: $CI_REGISTRY_IMAGE/ci
+    IMAGE_TAG: $CI_PIPELINE_ID
+    CHANGE_DIR: ci
+
+swiftlint:
+  stage: lint
+  image: $CI_IMAGE
+  script:
+    - swiftlint lint --strict
+
+unit-tests:
+  stage: test
+  image: $CI_IMAGE
+  script:
+    - swift test --filter "ID5SDKCoreTests"
+
+integration-tests:
+  stage: test
+  image: $CI_IMAGE
+  script:
+    - swift test --filter "IntegrationTests"

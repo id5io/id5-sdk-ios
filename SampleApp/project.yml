@@ -1,0 +1,42 @@
+name: SampleApp
+options:
+  bundleIdPrefix: io.id5.sdk
+  deploymentTarget:
+    iOS: "16.0"
+
+packages:
+  ID5SDK:
+    path: ..
+
+targets:
+  SampleApp:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - SampleApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.id5.sampleapp
+        SWIFT_VERSION: 5.10
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSUserTrackingUsageDescription: "ID5 SampleApp uses your advertising identifier to demonstrate identity resolution for testing purposes."
+    dependencies:
+      - package: ID5SDK
+        product: ID5SDKCore
+
+  SampleAppTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - SampleAppTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.id5.sampleapp.tests
+        SWIFT_VERSION: 5.10
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: SampleApp
+      - package: ID5SDK
+        product: ID5SDKCore

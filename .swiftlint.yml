@@ -1,0 +1,31 @@
+excluded:
+  - .build
+  - DerivedData
+  - SampleApp
+
+disabled_rules:
+  - trailing_comma
+
+opt_in_rules:
+  - empty_count
+  - closure_spacing
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+  - multiline_arguments
+  - multiline_parameters
+
+line_length:
+  warning: 120
+  error: 150
+
+# Allow 2-char names for wire-format keys (e.g. `ua`, `nb` map to server JSON keys).
+identifier_name:
+  min_length: 2
+
+type_body_length:
+  warning: 300
+  error: 500
+
+file_length:
+  warning: 500
+  error: 1000
