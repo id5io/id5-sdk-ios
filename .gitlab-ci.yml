@@ -1,13 +1,18 @@
 # Toolchain image is built from ci/Dockerfile — see ci/README.md.
-# Requires project CI/CD variables: CI_CONTAINER_IMAGE_COMPONENT.
+# Requires project CI/CD variables: CI_CONTAINER_IMAGE_COMPONENT,
+# CI_RELEASE_CONFIG_PROJECT, CI_RELEASE_CONFIG_FILE.
 
 include:
   - component: $CI_CONTAINER_IMAGE_COMPONENT
+  - project: $CI_RELEASE_CONFIG_PROJECT
+    ref: main
+    file: $CI_RELEASE_CONFIG_FILE
 
 stages:
   - build
   - lint
   - test
+  - release
 
 variables:
   CI_IMAGE: $CI_REGISTRY_IMAGE/ci:$CI_PIPELINE_ID
