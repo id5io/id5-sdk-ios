@@ -80,7 +80,7 @@ public enum ID5SDK {
     // swiftlint:disable:next todo
     // TODO: must be set/validated on CI/CD during release
     /// Runtime version of the SDK. Sent on every fetch as `originVersion`.
-    public static let version = "0.0.1"
+    public static let version = "0.1.0"
 }
 
 /// The SDK's view of the ID5 ID for the host app.

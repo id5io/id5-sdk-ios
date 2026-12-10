@@ -37,15 +37,13 @@ The SDK reads IDFA via the system `AdSupport` framework, no additional package r
 
 ### Install
 
-> The public Swift Package URL is not finalised yet. The snippet below uses a placeholder, replace once the release lands.
-
 **Xcode UI:** *File → Add Package Dependencies*, paste `https://github.com/id5io/id5-sdk-ios.git`, choose a version, and add the `ID5SDKCore` library to the app target.
 
 **`Package.swift`:**
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/id5io/id5-sdk-ios.git", from: "<version>"),
+    .package(url: "https://github.com/id5io/id5-sdk-ios.git", from: "0.1.0"),
 ],
 targets: [
     .target(
