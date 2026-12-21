@@ -2,6 +2,19 @@
 
 import PackageDescription
 
+#if os(Linux)
+let platformPackages: [Package.Dependency] = [
+    // Stands in for CryptoKit.
+    .package(url: "https://github.com/apple/swift-crypto.git", from: "3.0.0"),
+]
+let platformCoreDependencies: [Target.Dependency] = [
+    .product(name: "Crypto", package: "swift-crypto"),
+]
+#else
+let platformPackages: [Package.Dependency] = []
+let platformCoreDependencies: [Target.Dependency] = []
+#endif
+
 let package = Package(
     name: "ID5SDK",
     defaultLocalization: "en",
@@ -15,18 +28,14 @@ let package = Package(
             targets: ["ID5SDKCore"]
         ),
     ],
-    dependencies: [
-        // Linux-only fallback for CryptoKit (CI test runs). Not pulled in on Apple platforms.
-        .package(url: "https://github.com/apple/swift-crypto.git", from: "3.0.0"),
+    dependencies: platformPackages + [
         // Test-only: embedded HTTP server for integration tests (cross-platform).
         .package(url: "https://github.com/hummingbird-project/hummingbird.git", from: "2.0.0"),
     ],
     targets: [
         .target(
             name: "ID5SDKCore",
-            dependencies: [
-                .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
-            ],
+            dependencies: platformCoreDependencies,
             resources: [
                 .copy("PrivacyInfo.xcprivacy"),
             ]
