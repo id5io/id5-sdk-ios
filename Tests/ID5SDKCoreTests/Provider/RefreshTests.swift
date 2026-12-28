@@ -171,14 +171,15 @@ struct DefaultID5IdProviderRefreshTests {
         fetcher.whenCalled(thenReturn: .success(try makeId5FetchResponse(uid: "ID5*x")))
         fetcher.holdCompletions()
 
-        let provider = makeProvider(fetcher: fetcher)
+        let workQueue = DispatchQueue(label: "test.provider.work")
+        let provider = makeProvider(fetcher: fetcher, workQueue: workQueue)
         let listener = CapturingListener()
         provider.addListener(listener)
 
         provider.refreshNow() // fetch #1 starts, completion held (in flight)
         provider.refreshNow() // in flight -> dropped
         provider.refreshNow() // repeated calls collapse to a no-op
-        _ = provider.recentId5Id // barrier: drain the serial workQueue
+        workQueue.sync {}
 
         #expect(fetcher.fetchCallCount == 1, "no second fetch may start while one is in flight")
 
@@ -194,16 +195,19 @@ struct DefaultID5IdProviderRefreshTests {
         fetcher.whenCalled(thenReturn: .success(try makeId5FetchResponse(uid: "ID5*x")))
         let cache = RecordingCache()
 
-        let provider = makeProvider(fetcher: fetcher, cache: cache)
+        let workQueue = DispatchQueue(label: "test.provider.work")
+        let provider = makeProvider(fetcher: fetcher, cache: cache, workQueue: workQueue)
         let listener = CapturingListener()
         provider.addListener(listener)
 
         provider.refreshNow()
         #expect(listener.waitForCallback())
+        workQueue.sync {}
         let afterDelivery = cache.markCalls.count // delivery itself marks once
 
         _ = provider.recentId5Id // read #1 -> +1
         _ = provider.recentId5Id // read #2 -> +1
+        workQueue.sync {} // reads are counted asynchronously
 
         #expect(cache.markCalls.count == afterDelivery + 2)
     }
@@ -279,7 +283,8 @@ struct DefaultID5IdProviderRefreshTests {
     private func makeProvider(
         fetcher: any ID5IdFetcher,
         cache: any ID5IdCache = RecordingCache(),
-        consent: Consent? = Consent()
+        consent: Consent? = Consent(),
+        workQueue: DispatchQueue = DispatchQueue(label: "test.provider.work")
     ) -> DefaultID5IdProvider {
         let cfg = ProviderConfig(
             partner: PartnerConfig(partnerId: 173),
@@ -289,7 +294,8 @@ struct DefaultID5IdProviderRefreshTests {
             config: cfg,
             fetcher: fetcher,
             cache: cache,
-            attStatusProvider: ConstantATTStatusProvider(status: .authorized)
+            attStatusProvider: ConstantATTStatusProvider(status: .authorized),
+            workQueue: workQueue
         )
     }
 }

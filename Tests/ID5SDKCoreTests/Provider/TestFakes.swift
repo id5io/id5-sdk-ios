@@ -86,6 +86,7 @@ final class MockFetcher: ID5IdFetcher, @unchecked Sendable {
 final class RecordingCache: ID5IdCache, @unchecked Sendable {
     private var stubbedEntry: CacheEntry = .empty
     private var stubbedProvisionedCount: Int = 0
+    private var countsMarks = false
     private(set) var savedIds: [(Consent, FetchResponse)] = []
     private(set) var savedNoIds: [(Consent, NoIdReason)] = []
     private(set) var clearCalls = 0
@@ -97,6 +98,11 @@ final class RecordingCache: ID5IdCache, @unchecked Sendable {
     }
     func stubProvisionedCount(_ count: Int) {
         stubbedProvisionedCount = count
+    }
+
+    /// Makes `getProvisionedCount` add the recorded `markIdProvisioned` calls to the stubbed count.
+    func countMarksAsProvisioned() {
+        countsMarks = true
     }
 
     func getEntry(consent: Consent) -> CacheEntry {
@@ -121,7 +127,7 @@ final class RecordingCache: ID5IdCache, @unchecked Sendable {
     }
     func getProvisionedCount(consent: Consent) -> Int {
         getProvisionedCountCalls.append(consent)
-        return stubbedProvisionedCount
+        return stubbedProvisionedCount + (countsMarks ? markCalls.count : 0)
     }
     func markIdProvisioned(consent: Consent) {
         markCalls.append(consent)

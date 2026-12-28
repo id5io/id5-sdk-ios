@@ -183,6 +183,52 @@ struct DefaultID5IdProviderListenerTests {
         #expect(provider.recentId5Id?.userId == "xyz")
     }
 
+    @Test("recentId5Id does not wait for the work queue")
+    func recentDoesNotWaitForWorkQueue() {
+        provider.deliver(.id(sampleId("xyz"), Consent()))
+        flush()
+
+        workQueue.suspend()
+        // Read off the test thread, so that a blocking read fails the test instead of hanging it.
+        let read = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async { [provider] in
+            _ = provider.recentId5Id
+            read.signal()
+        }
+        let result = read.wait(timeout: .now() + 5)
+        workQueue.resume()
+
+        #expect(result == .success)
+    }
+
+    @Test("recentId5Id can be read from code running on the work queue")
+    func recentReadOnWorkQueue() {
+        provider.deliver(.id(sampleId("xyz"), Consent()))
+
+        let id = workQueue.sync { provider.recentId5Id }
+
+        #expect(id?.userId == "xyz")
+    }
+
+    @Test("stop clears recentId5Id at once and a delivery queued before it does not bring it back")
+    func stopClearsRecentSynchronously() {
+        provider.deliver(.id(sampleId("first"), Consent()))
+        flush()
+
+        workQueue.suspend()
+        provider.deliver(.id(sampleId("queued"), Consent()))
+        final class Probe: @unchecked Sendable { var id: ID5Id? }
+        let afterQueuedDelivery = Probe()
+        workQueue.async { [provider] in afterQueuedDelivery.id = provider.recentId5Id }
+        provider.stop()
+        let afterStop = provider.recentId5Id
+        workQueue.resume()
+        flush()
+
+        #expect(afterStop == nil)
+        #expect(afterQueuedDelivery.id == nil)
+    }
+
     @Test("listener registered with custom queue is called back on that queue")
     func customCallbackQueue() {
         let customQueue = DispatchQueue(label: "test.custom.cb")

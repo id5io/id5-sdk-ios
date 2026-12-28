@@ -114,6 +114,26 @@ struct RefreshStrategyTests {
         #expect(fetcher.fetchCallCount == 2)
     }
 
+    @Test("onIdAccess: the refresh triggered by a stale read reports that read in nb")
+    func onIdAccessRefreshCountsTriggeringRead() async throws {
+        let fetcher = MockFetcher()
+        fetcher.whenCalled(thenReturn: .success(makeResponse(uid: "ID5*stale", inPast: true)))
+        let cache = RecordingCache()
+        cache.countMarksAsProvisioned()
+        let provider = makeProvider(fetcher: fetcher, strategy: .onIdAccess, cache: cache)
+        let listener = CapturingListener()
+        provider.addListener(listener)
+        provider.start()
+        #expect(listener.waitForCallback())
+        #expect(fetcher.lastNb == 0)
+
+        _ = provider.recentId5Id
+        #expect(listener.waitForCallback(timeout: 1.0))
+
+        #expect(fetcher.fetchCallCount == 2)
+        #expect(fetcher.lastNb == 2, "nb must cover the delivery and the read that triggered the refresh")
+    }
+
     @Test("onIdAccess: concurrent stale reads deduplicate via refreshInFlight")
     func onIdAccessDedupesInFlight() async throws {
         let fetcher = SlowMockFetcher(delayMs: 100)

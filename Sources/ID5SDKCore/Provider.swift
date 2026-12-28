@@ -46,7 +46,7 @@ internal final class DefaultID5IdProvider: ID5IdProvider, @unchecked Sendable {
     private let config: ProviderConfig
     private var listeners: [ListenerEntry] = []
     private var lastDeliveredState: DeliveredState?
-    private var lastProvisioned: (id: ID5Id, consent: Consent)?
+    private let lastProvisioned = ProvisionedIdHolder()
     private var pendingRefresh: DispatchWorkItem?
     private var pendingExpiresAt: Date?
     private var gateAllowed: Bool = false
@@ -75,17 +75,15 @@ internal final class DefaultID5IdProvider: ID5IdProvider, @unchecked Sendable {
     }
 
     var recentId5Id: ID5Id? {
-        let id = self.workQueue.sync { () -> ID5Id? in
-            guard let provisioned = lastProvisioned else { return nil }
-            // Each read of a provisioned id counts as a use (nb), against the consent it
-            // was delivered under.
-            cache.markIdProvisioned(consent: provisioned.consent)
-            return provisioned.id
-        }
-        if case .onIdAccess = config.refreshStrategy, let id, id.expiresAt < Date() {
+        // Must not wait for workQueue: hosts read this on the main thread and in bid requests.
+        guard let provisioned = lastProvisioned.current else { return nil }
+        // Each read of a provisioned id counts as a use (nb), against the consent it was
+        // delivered under. Enqueued before the refresh below, so that fetch reports this read.
+        enqueue { $0.cache.markIdProvisioned(consent: provisioned.consent) }
+        if case .onIdAccess = config.refreshStrategy, provisioned.id.expiresAt < Date() {
             kickOnIdAccessRefreshIfNotInFlight()
         }
-        return id
+        return provisioned.id
     }
 
     func addListener(_ listener: ID5IdListener) {
@@ -141,6 +139,8 @@ internal final class DefaultID5IdProvider: ID5IdProvider, @unchecked Sendable {
     /// not cleared by `stop()` itself — call `ID5SDK.reset()` to re-initialize with a
     /// different `ProviderConfig`.
     func stop() {
+        // Synchronously, so that a read right after stop() already returns nil.
+        lastProvisioned.close()
         // Raw workQueue.async — must bypass the `stopped` gate to set the flag.
         // Idempotent: re-entry after stop is a no-op.
         workQueue.async {
@@ -149,7 +149,6 @@ internal final class DefaultID5IdProvider: ID5IdProvider, @unchecked Sendable {
             self.stopped = true
             self.listeners.removeAll()
             self.lastDeliveredState = nil
-            self.lastProvisioned = nil
             self.pendingRefresh?.cancel()
             self.pendingRefresh = nil
             self.pendingExpiresAt = nil
@@ -194,11 +193,11 @@ internal final class DefaultID5IdProvider: ID5IdProvider, @unchecked Sendable {
                 )
                 // Keep the id together with the consent it was provisioned under, so reads of
                 // `recentId5Id` can keep counting provisions (nb) against it.
-                provider.lastProvisioned = (id: id, consent: consent)
+                provider.lastProvisioned.set((id: id, consent: consent))
             case .noId(let reason):
                 Self.logger.info("deliver noId reason=\(reason.rawValue) n=\(provider.listeners.count)")
                 // noId is a revoke — the previously-provisioned id is no longer valid
-                provider.lastProvisioned = nil
+                provider.lastProvisioned.set(nil)
             case .error(let error):
                 Self.logger.error("deliver error \(String(describing: error)) n=\(provider.listeners.count)")
                 // errors are transient; keep the last good id

@@ -93,7 +93,8 @@ public protocol ID5IdProvider: AnyObject {
     /// Most recently delivered ID, or `nil` if no outcome has been delivered yet (consent
     /// still pending, ATT still pending, fetch in flight, or ``stop()`` has been called).
     ///
-    /// Snapshot read. Prefer ``addListener(_:)`` to be notified when the value arrives.
+    /// Snapshot read: returns immediately and is safe to call from any thread, including the
+    /// main thread. Prefer ``addListener(_:)`` to be notified when the value arrives.
     /// Under ``RefreshStrategy/onIdAccess`` a stale read also triggers an asynchronous
     /// refresh in the background; subsequent reads see the refreshed value.
     var recentId5Id: ID5Id? { get }
