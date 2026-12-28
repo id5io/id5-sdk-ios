@@ -10,6 +10,7 @@ The ID5 Mobile SDK delivers the ID5 ID to iOS apps. The host initializes the SDK
   - [Quick start](#quick-start)
   - [Consent](#consent)
   - [Reading the ID](#reading-the-id)
+  - [Prebid Mobile](#prebid-mobile)
   - [Signals](#signals)
   - [Recommended setup](#recommended-setup)
   - [Configuration reference](#configuration-reference)
@@ -29,8 +30,9 @@ The ID5 Mobile SDK delivers the ID5 ID to iOS apps. The host initializes the SDK
 | | Value |
 |---|---|
 | Minimum iOS | 15.0 |
-| Swift tools | 5.10 (Xcode 15.3+) |
+| Swift tools | 6.2 (Xcode 26+) |
 | Required dependencies | none |
+| Optional dependencies | Prebid Mobile 3.5.0+, with the `Prebid` package trait (see [Prebid Mobile](#prebid-mobile)) |
 | Distribution | Swift Package Manager |
 
 The SDK reads IDFA via the system `AdSupport` framework, no additional package required. IDFA delivery is gated by App Tracking Transparency; see [Consent](#consent) for the host's obligations around the ATT prompt and `NSUserTrackingUsageDescription`.
@@ -271,6 +273,97 @@ An error never changes the configured refresh strategy, and does not by itself s
 | `fetchedAt` | `Date` | When the SDK received this response. |
 | `expiresAt` | `Date` | After this point the SDK considers this delivery expired. Used by refresh strategies. |
 | `eids` | `[String: Data]` | Per-EID payloads keyed by name (e.g. `"id5id"`, `"euid"`, `"gpid"`); the actual set depends on the partner's server-side configuration. Each value is the EID's JSON object encoded as UTF-8 bytes, compatible with the [OpenRTB extended-identifier format](https://github.com/InteractiveAdvertisingBureau/openrtb2.x/blob/main/2.6.md#3227---object-eid-); parse with `JSONSerialization` or `JSONDecoder`. Pass-through, the SDK does not interpret the contents. |
+
+### Prebid Mobile
+
+The `ID5SDKPrebidAdapter` library adds the EIDs of the ID5 ID to [Prebid Mobile](https://github.com/prebid/prebid-mobile-ios) bid requests. It requires Prebid Mobile 3.5.0 or later and is built when the `Prebid` package trait is enabled; with the trait disabled, Prebid Mobile is not part of the app's dependency graph.
+
+**`Package.swift`:**
+
+```swift
+dependencies: [
+    .package(
+        url: "https://github.com/id5io/id5-sdk-ios.git",
+        from: "0.2.0",
+        traits: ["Prebid"]
+    ),
+],
+targets: [
+    .target(
+        name: "MyApp",
+        dependencies: [
+            .product(name: "ID5SDKCore", package: "id5-sdk-ios"),
+            .product(name: "ID5SDKPrebidAdapter", package: "id5-sdk-ios"),
+        ]
+    ),
+]
+```
+
+**Xcode project (Xcode 26.4 or later):** add the `ID5SDKPrebidAdapter` library to the app target and enable the `Prebid` trait of the package in the project's *Package Dependencies* view.
+
+Register the provider returned by `ID5SDK.initialize(config:)`:
+
+```swift
+import ID5SDKCore
+import ID5SDKPrebidAdapter
+
+let id5 = ID5SDK.initialize(config: providerConfig)
+ID5Prebid.register(id5)
+```
+
+The adapter registers an `ExtendedIdProvider` plugin (`Prebid.register(_:as:)` with `.extendedIds`). Prebid Mobile reads the current ID5 EIDs on every bid request:
+
+- Each bid request reads `recentId5Id`; under `.onIdAccess` a stale read triggers a refresh.
+- Prebid Mobile sends one EID per `source`. An ID set through `Targeting` with the same source as an ID5 EID is sent in its place.
+- `ID5Prebid.unregister()` stops the integration.
+- A provider replaced through `ID5SDK.reset()` and `ID5SDK.initialize(config:)` has to be registered again.
+
+#### Prebid Mobile below 3.5.0
+
+Use `ID5SDKCore` alone, with the `Prebid` trait disabled, and write the EIDs into the external user IDs of `Targeting` from a listener:
+
+```swift
+import ID5SDKCore
+import PrebidMobile
+
+final class ID5PrebidBridge: ID5IdListener {
+    func onId5IdReady(_ id5id: ID5Id) {
+        Targeting.shared.setExternalUserIds(id5id.eids.values.compactMap(Self.externalUserId))
+    }
+
+    func onNoId(_ reason: NoIdReason) {
+        Targeting.shared.setExternalUserIds([])
+    }
+
+    func onError(_ error: Error) {}
+
+    private static func externalUserId(_ data: Data) -> ExternalUserId? {
+        guard
+            let eid = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let source = eid["source"] as? String,
+            let uids = eid["uids"] as? [[String: Any]]
+        else { return nil }
+        let uniqueIds = uids.compactMap { uid -> UserUniqueID? in
+            guard
+                let id = uid["id"] as? String,
+                let atype = uid["atype"] as? NSNumber
+            else { return nil }
+            return UserUniqueID(uniqueId: id, aType: atype, ext: uid["ext"] as? [String: Any])
+        }
+        guard !uniqueIds.isEmpty else { return nil }
+        return ExternalUserId(source: source, uids: uniqueIds, ext: eid["ext"] as? [String: Any])
+    }
+}
+
+let bridge = ID5PrebidBridge() // keep a strong reference
+id5.addListener(bridge, executeOn: .main)
+```
+
+- `Targeting` does not synchronize access to the external user IDs in these versions: keep the listener on the main queue and request bids from the main thread.
+- `setExternalUserIds(_:)` replaces the whole list, the IDs of other sources included.
+- The EIDs change on an ID5 ID delivery, not on a bid request.
+- A uid without `atype` is skipped, because `UserUniqueID` requires one; an EID left without uids is not sent.
+- Before Prebid Mobile 3.3.1 the initializer is `UserUniqueID(id:aType:ext:)`.
 
 ### Signals
 
@@ -740,7 +833,11 @@ Open the project in Xcode (recommended, handles SPM and the test toolchain out o
 swift build
 
 # unit tests only
-swift test --filter "ID5SDKCoreTests"
+swift test --filter "ID5SDKCoreTests|ID5SDKPrebidAdapterTests"
+
+# Prebid adapter tests against Prebid Mobile, on an iOS simulator
+ID5_SDK_PREBID_TRAIT=1 xcodebuild test -scheme ID5SDK-Package \
+  -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:ID5SDKPrebidAdapterTests
 
 # integration tests (in-process Hummingbird stub server)
 swift test --filter "IntegrationTests"

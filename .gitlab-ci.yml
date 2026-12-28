@@ -39,7 +39,7 @@ unit-tests:
   stage: test
   image: $CI_IMAGE
   script:
-    - swift test --filter "ID5SDKCoreTests"
+    - swift test --filter "ID5SDKCoreTests|ID5SDKPrebidAdapterTests"
 
 integration-tests:
   stage: test

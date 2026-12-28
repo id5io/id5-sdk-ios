@@ -5,7 +5,7 @@
 | Module | Description |
 |---|---|
 | `ID5SDKCore` | Core SDK — ID fetching, consent, cache, signals |
-| `ID5SDKPrebidAdapter` | Bridges ID5 EIDs into Prebid Mobile bid requests |
+| `ID5SDKPrebidAdapter` | Bridges ID5 EIDs into Prebid Mobile bid requests; Prebid code is behind the `Prebid` package trait (iOS only) |
 | `IntegrationTests` | Integration tests |
 | `SampleApp` | Demo iOS app (xcodegen, not published) |
 
@@ -24,6 +24,7 @@
 - Run all tests: `swift test`
 - Run unit tests only: `swift test --filter "ID5SDKCoreTests|ID5SDKPrebidAdapterTests"`
 - Run integration tests: `swift test --filter "IntegrationTests"`
+- Run adapter tests against Prebid Mobile (iOS simulator): `ID5_SDK_PREBID_TRAIT=1 xcodebuild test -scheme ID5SDK-Package -destination 'platform=iOS Simulator,name=<device>' -only-testing:ID5SDKPrebidAdapterTests`
 - Lint: `swiftlint lint --strict`
 - Lint auto-fix: `swiftlint lint --fix`
 - Reproduce CI locally (Docker, mirrors `.gitlab-ci.yml`): `make -C ci ci` (full pipeline) or `make -C ci unit-filter FILTER=<pattern>` for a single test. See `ci/README.md`.

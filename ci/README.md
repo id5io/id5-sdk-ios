@@ -36,5 +36,5 @@ make -C ci unit-filter FILTER=freshIdWithConsentMismatchIsStillServed
 
 ## Files
 
-- `Dockerfile` — `swift:6.1` + SwiftLint 0.63.2.
+- `Dockerfile` — `swift:6.2` + SwiftLint 0.63.2.
 - `Makefile` — convenience targets above.
